@@ -27,7 +27,14 @@
       "LOC_ERR"
     ],
     "resources": {
-      "media": []
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "IMAGE_MENU_ICON",
+          "file": "images/clock_icon.png",
+          "menuIcon": true
+        }
+      ]
     }
   }
 }
