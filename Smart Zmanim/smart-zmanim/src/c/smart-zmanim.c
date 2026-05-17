@@ -35,6 +35,16 @@ static double s_lon = 0.0;
 static int s_last_compute_yday = -1;
 static int s_last_next_idx = -1;
 
+// Touch-drag scroll state. Pixel-accurate drag: every finger pixel of motion
+// shifts the selection by 1/SCROLL_PX_PER_ROW of a row, the menu_layer
+// animates between row jumps so it reads as smooth motion rather than a step
+// per row.
+#define SCROLL_PX_PER_ROW 22
+static bool s_touch_dragging = false;
+static int  s_touch_start_y = 0;
+static int  s_touch_start_row = 0;
+static int  s_touch_last_target = -1;
+
 // ---------- helpers ----------
 
 static long local_utc_offset(time_t now) {
@@ -425,6 +435,42 @@ static void request_location_refresh(void) {
   app_message_outbox_send();
 }
 
+// ---------- touch handler ----------
+
+static void touch_handler(const TouchEvent *event, void *context) {
+  if (!s_have_coords || s_menu_layer == NULL) return;
+
+  switch (event->type) {
+    case TouchEvent_Touchdown:
+      s_touch_dragging = true;
+      s_touch_start_y = event->y;
+      s_touch_start_row = menu_layer_get_selected_index(s_menu_layer).row;
+      s_touch_last_target = s_touch_start_row;
+      break;
+
+    case TouchEvent_PositionUpdate: {
+      if (!s_touch_dragging) return;
+      int delta = event->y - s_touch_start_y;
+      // Content-follows-finger (Android-natural): finger drags up -> content
+      // pulls up -> later rows come into view -> selection moves down the list.
+      int target = s_touch_start_row - delta / SCROLL_PX_PER_ROW;
+      if (target < 0) target = 0;
+      if (target >= NUM_ZMANIM) target = NUM_ZMANIM - 1;
+      if (target != s_touch_last_target) {
+        s_touch_last_target = target;
+        s_last_next_idx = target;  // suppress tick-handler auto-rescroll
+        MenuIndex idx = { .section = 0, .row = (uint16_t)target };
+        menu_layer_set_selected_index(s_menu_layer, idx, MenuRowAlignCenter, true);
+      }
+      break;
+    }
+
+    case TouchEvent_Liftoff:
+      s_touch_dragging = false;
+      break;
+  }
+}
+
 // ---------- tick handler ----------
 
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
@@ -525,11 +571,15 @@ static void init(void) {
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
   APP_LOG(APP_LOG_LEVEL_INFO, "init: tick subscribed");
 
+  // No-op on non-touch platforms; touch_service_is_enabled() returns false there.
+  touch_service_subscribe(touch_handler, NULL);
+
   request_location_refresh();
   APP_LOG(APP_LOG_LEVEL_INFO, "init: done");
 }
 
 static void deinit(void) {
+  touch_service_unsubscribe();
   tick_timer_service_unsubscribe();
   app_message_deregister_callbacks();
   window_destroy(s_window);
