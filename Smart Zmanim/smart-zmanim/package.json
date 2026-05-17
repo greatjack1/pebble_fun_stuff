@@ -1,0 +1,33 @@
+{
+  "name": "smart-zmanim",
+  "author": "MakeAwesomeHappen",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "smart-zmanim",
+    "uuid": "d92f707a-ba31-48a4-a386-2c5a0caeabd9",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "basalt",
+      "chalk",
+      "diorite",
+      "emery",
+      "flint",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "messageKeys": [
+      "LAT",
+      "LON",
+      "LOC_ERR"
+    ],
+    "resources": {
+      "media": []
+    }
+  }
+}
